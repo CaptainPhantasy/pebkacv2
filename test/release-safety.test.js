@@ -6,7 +6,7 @@ test("malformed existing Codex manifest stays intact", () => {
  const sandbox=mkdtempSync(join(tmpdir(), "pebkac-manifest-"));
  const prior=process.env.PEBKAC_CODEX_HOME; process.env.PEBKAC_CODEX_HOME=sandbox;
  const file=join(sandbox, "hooks.json"); writeFileSync(file,"{broken");
- try { expect(() => installPlatforms(sandbox, process.cwd(), "codex")).toThrow("refusing to replace"); expect(readFileSync(file,"utf8")).toBe("{broken"); }
+ try { const [result]=installPlatforms(sandbox, process.cwd(), "codex"); expect(result.ok).toBe(false); expect(result.reason).toContain("refusing to replace"); expect(readFileSync(file,"utf8")).toBe("{broken"); }
  finally { process.env.PEBKAC_CODEX_HOME=prior; rmSync(sandbox,{recursive:true,force:true}); }
 });
 test("init installs only project integration surfaces", () => {

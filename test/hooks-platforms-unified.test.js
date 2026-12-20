@@ -66,6 +66,28 @@ describe("platform installers", () => {
     } finally { if (oldCodexHome === undefined) delete process.env.PEBKAC_CODEX_HOME; else process.env.PEBKAC_CODEX_HOME = oldCodexHome; cleanup(cwd); }
   });
 
+  test("a corrupt Codex hooks.json fails the codex row gracefully instead of crashing the install", () => {
+    const cwd = tempRoot();
+    const oldCodexHome = process.env.PEBKAC_CODEX_HOME;
+    try {
+      const codexHome = join(cwd, "codex-home");
+      process.env.PEBKAC_CODEX_HOME = codexHome;
+      mkdirSync(codexHome, { recursive: true });
+      const manifestPath = join(codexHome, "hooks.json");
+      writeFileSync(manifestPath, '{"hooks": {"SessionStart": [ { broken');
+      const results = installPlatforms(cwd, process.cwd(), "all");
+      const codex = results.find(r => r.platform === "codex");
+      expect(codex.ok).toBe(false);
+      expect(codex.reason).toContain("invalid JSON");
+      expect(codex.reason).toContain("rerun");
+      expect(results.filter(r => r.platform !== "codex").every(r => r.ok)).toBe(true);
+      expect(readFileSync(manifestPath, "utf8")).toBe('{"hooks": {"SessionStart": [ { broken');
+      expect(installPlatforms(cwd, process.cwd(), "codex")[0].ok).toBe(false);
+      writeFileSync(manifestPath, '{"hooks": {}}');
+      expect(installPlatforms(cwd, process.cwd(), "codex")[0].ok).toBe(true);
+    } finally { if (oldCodexHome === undefined) delete process.env.PEBKAC_CODEX_HOME; else process.env.PEBKAC_CODEX_HOME = oldCodexHome; cleanup(cwd); }
+  });
+
   test("managed context upsert preserves user text", () => {
     const cwd = tempRoot();
     try {
